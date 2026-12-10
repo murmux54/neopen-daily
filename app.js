@@ -272,6 +272,115 @@
     log("最後の1本を取り消しました");
   });
 
+  // ---------- Notionへ送る ----------
+  const DEFAULT_BRIDGE = "https://hal.tailea5467.ts.net/halbridge";
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+  $("bridgeUrl").value = store.get("bridgeUrl") || DEFAULT_BRIDGE;
+  $("bridgeToken").value = store.get("bridgeToken") || "";
+  if (!$("bridgeToken").value) $("settings").open = true;
+  $("btnSaveSettings").addEventListener("click", () => {
+    store.set("bridgeUrl", $("bridgeUrl").value.trim().replace(/\/+$/, ""));
+    store.set("bridgeToken", $("bridgeToken").value.trim());
+    $("settings").open = false;
+    log("設定を保存しました");
+  });
+  const sendStatus = (t) => { $("sendStatus").textContent = t; };
+
+  const localDate = (d = new Date()) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  // 今日の線を、ページごとに書いた範囲で切り抜いて縦に並べた白い画像にする
+  async function renderTodayPng() {
+    const list = (await strokesSince(startOfToday())).map(cleanStroke).filter((s) => s.dots.length >= 2);
+    if (!list.length) return null;
+    const groups = new Map();
+    for (const s of list) {
+      if (!groups.has(s.pageKey)) groups.set(s.pageKey, []);
+      groups.get(s.pageKey).push(s);
+    }
+    const S = 12, PAD = 28, GAP = 36; // 1 Ncode単位(約2.4mm)=12px
+    const boxes = [...groups.values()]
+      .map((strokes) => {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const s of strokes) for (const [x, y] of s.dots) {
+          x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        const first = Math.min(...strokes.map((s) => s.start));
+        return { strokes, x0, y0, w: (x1 - x0) * S + PAD * 2, h: (y1 - y0) * S + PAD * 2, first };
+      })
+      .sort((a, b) => a.first - b.first); // 書いた順
+    const W = Math.min(1800, Math.ceil(Math.max(...boxes.map((b) => b.w))));
+    const H = Math.ceil(boxes.reduce((sum, b) => sum + b.h, 0) + GAP * (boxes.length - 1));
+    const c = document.createElement("canvas");
+    c.width = W; c.height = Math.min(H, 16000);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.lineCap = "round"; g.lineJoin = "round";
+    let top = 0;
+    boxes.forEach((b, i) => {
+      if (i > 0) {
+        g.strokeStyle = "#e5e5e5"; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(PAD, top - GAP / 2); g.lineTo(W - PAD, top - GAP / 2); g.stroke();
+      }
+      const k = Math.min(1, (W - PAD * 2) / Math.max(1, b.w - PAD * 2)) * S; // 幅が大きすぎるときだけ縮める
+      g.strokeStyle = "#111"; g.lineWidth = 2.6;
+      for (const s of b.strokes) {
+        g.beginPath();
+        s.dots.forEach(([x, y], j) => {
+          const px = PAD + (x - b.x0) * k, py = top + PAD + (y - b.y0) * k;
+          j ? g.lineTo(px, py) : g.moveTo(px, py);
+        });
+        g.stroke();
+      }
+      top += b.h + GAP;
+    });
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    return { blob, count: list.length };
+  }
+
+  const blobToBase64 = (blob) => new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+
+  $("btnSend").addEventListener("click", async () => {
+    const url = (store.get("bridgeUrl") || DEFAULT_BRIDGE) + "/pen/daily";
+    const token = store.get("bridgeToken");
+    if (!token) { sendStatus("先に「Notion送信の設定」でトークンを保存してください"); $("settings").open = true; return; }
+    const btn = $("btnSend");
+    btn.disabled = true;
+    try {
+      sendStatus("画像を作っています…");
+      const img = await renderTodayPng();
+      if (!img) { sendStatus("今日はまだ何も書いていません"); return; }
+      $("preview").src = URL.createObjectURL(img.blob);
+      $("previewWrap").style.display = "block";
+      const now = new Date();
+      const caption = `${localDate(now).replace(/-/g, "/")}　${img.count}本（${now.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })} 送信）`;
+      sendStatus("HALに送っています…");
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ date: localDate(now), image_base64: await blobToBase64(img.blob), caption }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) sendStatus(data.replaced ? "Notionの今日のページを更新しました（前の画像と差し替え）" : "Notionの今日のページに貼りました");
+      else if (res.status === 404) sendStatus("Notionに今日のDailyページがありません。先にページを作ってから送ってください");
+      else if (res.status === 401) sendStatus("トークンが違います。設定を確認してください");
+      else sendStatus(`送れませんでした（${res.status}）${data.detail ? "：" + data.detail : ""}`);
+    } catch (e) {
+      sendStatus("HALに届きませんでした。スマホのTailscaleがオンか、HALが動いているか確認してください");
+      log("送信エラー: " + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   // 開いたときは、最後に書いたページを表示しておく
   lastStroke().then((s) => { if (s && !shownPageKey) showPage(s.pageKey, s); });
   refreshStats();

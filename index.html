@@ -31,7 +31,7 @@
 </head>
 <body>
 <header>
-  <h1>Neopen Daily <small style="font-weight:400;color:var(--muted)">段階1</small></h1>
+  <h1>Neopen Daily</h1>
   <div id="status">未接続</div>
 </header>
 
@@ -53,9 +53,26 @@
   <button id="btnDelete" disabled>選んだ線を削除</button>
 </div>
 
+<div class="row" style="padding-top:18px">
+  <button id="btnSend" class="primary">今日の分をNotionへ</button>
+</div>
+<div id="sendStatus" class="legend" style="padding-top:8px"></div>
+<div id="previewWrap" style="padding:8px 16px 0; display:none"><img id="preview" alt="送った画像" style="width:100%; background:#fff; border-radius:10px"></div>
+
+<details id="settings" style="padding:16px 16px 0; color:var(--muted); font-size:13px">
+  <summary>Notion送信の設定</summary>
+  <label style="display:block; margin-top:10px">送り先（HAL Bridge）
+    <input id="bridgeUrl" style="width:100%; padding:8px; margin-top:4px; background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:8px">
+  </label>
+  <label style="display:block; margin-top:10px">Bridgeのトークン（このスマホの中にだけ保存）
+    <input id="bridgeToken" type="password" autocomplete="off" style="width:100%; padding:8px; margin-top:4px; background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:8px">
+  </label>
+  <div class="row" style="padding:10px 0 0"><button id="btnSaveSettings">保存</button></div>
+</details>
+
 <div id="log"></div>
 
 <script src="neopen-sdk.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
