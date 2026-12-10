@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1f2937">
+<meta name="theme-color" content="#262626">
 <title>Neopen Daily</title>
 <style>
-  :root { --bg:#f6f5f2; --fg:#1f2937; --muted:#6b7280; --line:#d6d3cd; --accent:#2563eb; --ok:#15803d; --ng:#b91c1c; }
+  :root { --bg:#262626; --panel:#323232; --fg:#ececec; --muted:#9a9a9a; --line:#454545; --accent:#e8e8e8; --ok:#9fc79a; --ng:#e59a9a; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; background:var(--bg); color:var(--fg); }
   header { padding:14px 16px 8px; }
@@ -14,16 +14,16 @@
   #status { font-size:13px; color:var(--muted); margin-top:4px; }
   #status.ok { color:var(--ok); } #status.ng { color:var(--ng); }
   .row { display:flex; gap:8px; padding:0 16px; }
-  button { flex:1; font-size:16px; padding:12px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--fg); }
-  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button { flex:1; font-size:16px; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--fg); }
+  button.primary { background:var(--accent); color:#1a1a1a; border-color:var(--accent); font-weight:600; }
   button:disabled { opacity:.4; }
   .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px 16px 0; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
   .card .k { font-size:12px; color:var(--muted); }
   .card .v { font-size:20px; font-weight:600; margin-top:2px; }
   #pageLabel { font-size:13px; color:var(--muted); padding:12px 16px 4px; }
   #wrap { padding:0 16px; }
-  canvas { width:100%; background:#fff; border:1px solid var(--line); border-radius:10px; touch-action:none; display:block; }
+  canvas { width:100%; background:#fff; border:none; border-radius:10px; touch-action:none; display:block; }
   #log { font: 11px/1.4 ui-monospace, monospace; color:var(--muted); padding:10px 16px 24px; white-space:pre-wrap; max-height:140px; overflow:auto; }
   .legend { font-size:12px; color:var(--muted); padding:6px 16px 0; }
   .legend b { color:var(--fg); }
@@ -47,7 +47,7 @@
 
 <div id="pageLabel">まだ書いていません</div>
 <div id="wrap"><canvas id="cv" width="800" height="1100"></canvas></div>
-<div class="legend"><b>黒</b>＝今日書いた線　<span style="color:#b8b3aa">灰色</span>＝それより前の線　<span style="color:#dc2626">赤</span>＝選択中（線をタップで選択）</div>
+<div class="legend"><b>黒</b>＝今日書いた線　<span style="color:#c9c4bb">灰色</span>＝それより前の線　<span style="color:#f87171">赤</span>＝選択中（線をタップで選択）</div>
 <div class="row" style="padding-top:10px">
   <button id="btnUndo">1本戻す</button>
   <button id="btnDelete" disabled>選んだ線を削除</button>
