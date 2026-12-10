@@ -50,6 +50,10 @@
   let shownPageKey = null;  // 画面に出しているページ
   let pageStrokes = [];     // 画面に出しているページの線
 
+  const validXY = (d) => d.x >= 0 && d.y >= 0;
+  // 前のバージョンで保存した線には(-1,-1)の点が混ざっているので、読み込み時に取り除く
+  const cleanStroke = (s) => ({ ...s, dots: s.dots.filter(([x, y]) => x >= 0 && y >= 0) });
+
   function pageKeyOf(d) {
     const p = d.pageInfo || d;
     return `${p.section}-${p.owner}-${p.book}-${p.page}`;
@@ -59,25 +63,31 @@
     if (dot.penTipType === 1) return; // 消しゴム側は今は無視
     const type = dot.dotType;
     const t = fixTime(dot.timeStamp);
-    const key = pageKeyOf(dot);
 
-    if (type === DOWN || (type === MOVE && !current)) {
-      const p = dot.pageInfo || dot;
-      current = { pageKey: key, section: p.section, owner: p.owner, book: p.book, page: p.page,
-                  start: t, end: t, dots: [] };
-      if (key !== shownPageKey) await showPage(key, p);
-    }
+    // ペンを紙に置いた瞬間(DOWN)の点は座標が(-1,-1)で、ページ情報もまだ前のまま。
+    // なので線の開始だけ記録し、座標とページは最初のMOVEの点から取る。
+    if (type === DOWN) { current = { start: t, end: t, dots: [] }; return; }
+    if (type === MOVE && !validXY(dot)) return;
+    if (type === MOVE && !current) current = { start: t, end: t, dots: [] };
     if (!current) return;
-    if (type === DOWN || type === MOVE) {
+
+    if (type === MOVE && !current.pageKey) {
+      const p = dot.pageInfo || dot;
+      Object.assign(current, { pageKey: pageKeyOf(dot), section: p.section, owner: p.owner, book: p.book, page: p.page });
+      // 待たずに進める（待っている間に次の点が届くため）
+      if (current.pageKey !== shownPageKey) showPage(current.pageKey, p).catch((e) => log("表示エラー: " + e.message));
+    }
+    if (type === MOVE) {
+      if (!current.dots.length) current.start = t;
       current.dots.push([+dot.x.toFixed(3), +dot.y.toFixed(3), dot.f, t]);
       current.end = t;
       drawLive(current);
     } else if (type === UP) {
       const s = current; current = null;
       if (s.dots.length < 2) return;
-      await saveStroke(s);
-      pageStrokes.push(s);
+      if (s.pageKey === shownPageKey) pageStrokes.push(s);
       redraw();
+      s.id = await saveStroke(s);
       refreshStats();
     }
   }
@@ -127,7 +137,10 @@
 
   async function showPage(key, p) {
     shownPageKey = key;
-    pageStrokes = await strokesOfPage(key);
+    const loaded = (await strokesOfPage(key)).map(cleanStroke).filter((s) => s.dots.length >= 2);
+    if (shownPageKey !== key) return; // 読み込み中に別ページへ移った
+    // まだ保存が終わっていない線(idなし)は残す
+    pageStrokes = loaded.concat(pageStrokes.filter((s) => !s.id && s.pageKey === key));
     $("pageLabel").textContent = `ノート ${p.book} ／ ${p.page}ページ目（section ${p.section}・owner ${p.owner}）`;
     redraw();
   }
