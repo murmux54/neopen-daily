@@ -47,11 +47,15 @@
 
 <div id="pageLabel">まだ書いていません</div>
 <div id="wrap"><canvas id="cv" width="800" height="1100"></canvas></div>
-<div class="legend"><b>黒</b>＝今日書いた線　<span style="color:#b8b3aa">灰色</span>＝それより前の線</div>
+<div class="legend"><b>黒</b>＝今日書いた線　<span style="color:#b8b3aa">灰色</span>＝それより前の線　<span style="color:#dc2626">赤</span>＝選択中（線をタップで選択）</div>
+<div class="row" style="padding-top:10px">
+  <button id="btnUndo">1本戻す</button>
+  <button id="btnDelete" disabled>選んだ線を削除</button>
+</div>
 
 <div id="log"></div>
 
 <script src="neopen-sdk.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

@@ -38,6 +38,16 @@
   }
   const saveStroke = (s) => tx("readwrite", (st) => st.add(s));
   const strokesOfPage = (key) => tx("readonly", (st) => st.index("pageKey").getAll(key));
+  const deleteStroke = (id) => tx("readwrite", (st) => st.delete(id));
+  // いちばん最後に保存した線（idが最大のもの）
+  const lastStroke = async () => {
+    const db = await dbReady;
+    return new Promise((resolve, reject) => {
+      const req = db.transaction("strokes").objectStore("strokes").openCursor(null, "prev");
+      req.onsuccess = () => resolve(req.result ? req.result.value : null);
+      req.onerror = () => reject(req.error);
+    });
+  };
   const strokesSince = (ms) => tx("readonly", (st) => st.index("start").getAll(IDBKeyRange.lowerBound(ms)));
 
   // ---------- 日付 ----------
@@ -110,7 +120,7 @@
   const ty_ = (y) => view.oy + (y - view.minY) * view.scale;
 
   function strokePath(s, color) {
-    ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = color; if (color !== "#dc2626") ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.beginPath();
     s.dots.forEach(([x, y], i) => (i ? ctx.lineTo(tx_(x), ty_(y)) : ctx.moveTo(tx_(x), ty_(y))));
     ctx.stroke();
@@ -121,7 +131,8 @@
     view = computeView(all);
     if (!view) return;
     const today = startOfToday();
-    for (const s of pageStrokes) strokePath(s, s.start >= today ? "#111" : "#c9c4bb");
+    for (const s of pageStrokes) if (s !== selected) strokePath(s, s.start >= today ? "#111" : "#c9c4bb");
+    if (selected) { ctx.save(); ctx.lineWidth = 5; strokePath(selected, "#dc2626"); ctx.restore(); }
     if (current) strokePath(current, "#111");
   }
   function drawLive(s) {
@@ -140,6 +151,7 @@
     const loaded = (await strokesOfPage(key)).map(cleanStroke).filter((s) => s.dots.length >= 2);
     if (shownPageKey !== key) return; // 読み込み中に別ページへ移った
     // まだ保存が終わっていない線(idなし)は残す
+    selected = null; $("btnDelete").disabled = true;
     pageStrokes = loaded.concat(pageStrokes.filter((s) => !s.id && s.pageKey === key));
     $("pageLabel").textContent = `ノート ${p.book} ／ ${p.page}ページ目（section ${p.section}・owner ${p.owner}）`;
     redraw();
@@ -212,6 +224,56 @@
   });
 
   if (!navigator.bluetooth) setStatus("このブラウザはペン接続に対応していません（AndroidのChromeで開いてください）", "ng");
+  // ---------- 消す ----------
+  let selected = null;
+  function select(s) {
+    selected = s;
+    $("btnDelete").disabled = !s;
+    redraw();
+  }
+  // 画面をタップ → いちばん近い線を選ぶ（指で押せる程度の距離まで）
+  cv.addEventListener("click", (e) => {
+    if (!view) return;
+    const r = cv.getBoundingClientRect();
+    const px = (e.clientX - r.left) * (cv.width / r.width);
+    const py = (e.clientY - r.top) * (cv.height / r.height);
+    let best = null, bestD = 40 * (cv.width / r.width); // 約40px以内
+    for (const s of pageStrokes) {
+      for (let i = 0; i < s.dots.length; i++) {
+        const ax = tx_(s.dots[i][0]), ay = ty_(s.dots[i][1]);
+        const b = s.dots[Math.min(i + 1, s.dots.length - 1)];
+        const d = distToSeg(px, py, ax, ay, tx_(b[0]), ty_(b[1]));
+        if (d < bestD) { bestD = d; best = s; }
+      }
+    }
+    select(best === selected ? null : best);
+  });
+  function distToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+  async function removeStroke(s) {
+    await deleteStroke(s.id);
+    pageStrokes = pageStrokes.filter((x) => x.id !== s.id);
+    if (selected && selected.id === s.id) selected = null;
+    $("btnDelete").disabled = !selected;
+    redraw();
+    refreshStats();
+  }
+  $("btnDelete").addEventListener("click", () => {
+    if (selected && selected.id) removeStroke(selected).then(() => log("選んだ線を削除しました"));
+  });
+  $("btnUndo").addEventListener("click", async () => {
+    const s = await lastStroke();
+    if (!s) { log("消せる線がありません"); return; }
+    if (s.pageKey !== shownPageKey) await showPage(s.pageKey, s);
+    await removeStroke(s);
+    log("最後の1本を取り消しました");
+  });
+
+  // 開いたときは、最後に書いたページを表示しておく
+  lastStroke().then((s) => { if (s && !shownPageKey) showPage(s.pageKey, s); });
   refreshStats();
   // 日付が変わったら集計を更新
   setInterval(refreshStats, 60000);
