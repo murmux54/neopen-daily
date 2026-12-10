@@ -4,7 +4,7 @@
 POST /pen/daily
   {"date": "YYYY-MM-DD", "image_base64": "<PNG>", "caption": "..."}
 を受け取り、Dailyデータベースで「日付」がその日のページを探して、
-ページの最後に「✍ 手書き」見出し＋画像を貼る。
+ページの最後に「＜Neopen Daily＞」見出し＋画像を貼る。
 同じ日に2回目以降に送った場合は、前回の見出しと画像を消してから貼り直す。
 
 置き場所: ~/hal-android-bridge/notion/pen_daily.py
@@ -19,7 +19,8 @@ import requests
 from notion.notion_client import BASE, HEADERS, get_blocks
 
 DAILY_DATA_SOURCE_ID = "292b6d9e-ed1d-80ab-9d8d-000b936c2fce"
-HEADING_TEXT = "✍ 手書き"
+HEADING_TEXT = "＜Neopen Daily＞"
+OLD_HEADINGS = ("✍ 手書き",)  # 以前の見出し（貼り直すときに一緒に消す）
 MAX_BODY = 8 * 1024 * 1024  # 8MB（base64込み）
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -65,13 +66,13 @@ def upload_png(png_bytes, filename):
 
 
 def remove_previous(page_id):
-    """前回貼った「✍ 手書き」見出しと、その直後に続く画像を消す。"""
+    """前回貼った見出しと、その直後に続く画像を消す。"""
     blocks = get_blocks(page_id)
     removed = 0
     i = 0
     while i < len(blocks):
         b = blocks[i]
-        if b["type"].startswith("heading_") and b["text"].strip() == HEADING_TEXT:
+        if b["type"].startswith("heading_") and b["text"].strip() in (HEADING_TEXT,) + OLD_HEADINGS:
             targets = [b]
             j = i + 1
             while j < len(blocks) and blocks[j]["type"] == "image":
