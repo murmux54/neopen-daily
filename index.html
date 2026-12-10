@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f2937">
+<title>Neopen Daily</title>
+<style>
+  :root { --bg:#f6f5f2; --fg:#1f2937; --muted:#6b7280; --line:#d6d3cd; --accent:#2563eb; --ok:#15803d; --ng:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:14px 16px 8px; }
+  h1 { font-size:18px; margin:0; }
+  #status { font-size:13px; color:var(--muted); margin-top:4px; }
+  #status.ok { color:var(--ok); } #status.ng { color:var(--ng); }
+  .row { display:flex; gap:8px; padding:0 16px; }
+  button { flex:1; font-size:16px; padding:12px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--fg); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.4; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px 16px 0; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .card .k { font-size:12px; color:var(--muted); }
+  .card .v { font-size:20px; font-weight:600; margin-top:2px; }
+  #pageLabel { font-size:13px; color:var(--muted); padding:12px 16px 4px; }
+  #wrap { padding:0 16px; }
+  canvas { width:100%; background:#fff; border:1px solid var(--line); border-radius:10px; touch-action:none; display:block; }
+  #log { font: 11px/1.4 ui-monospace, monospace; color:var(--muted); padding:10px 16px 24px; white-space:pre-wrap; max-height:140px; overflow:auto; }
+  .legend { font-size:12px; color:var(--muted); padding:6px 16px 0; }
+  .legend b { color:var(--fg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Neopen Daily <small style="font-weight:400;color:var(--muted)">段階1</small></h1>
+  <div id="status">未接続</div>
+</header>
+
+<div class="row">
+  <button id="btnConnect" class="primary">ペンに接続</button>
+  <button id="btnDisconnect" disabled>切断</button>
+</div>
+
+<div class="stats">
+  <div class="card"><div class="k">今日の線</div><div class="v" id="todayCount">0本</div></div>
+  <div class="card"><div class="k">最後に書いた時刻</div><div class="v" id="lastTime">—</div></div>
+</div>
+
+<div id="pageLabel">まだ書いていません</div>
+<div id="wrap"><canvas id="cv" width="800" height="1100"></canvas></div>
+<div class="legend"><b>黒</b>＝今日書いた線　<span style="color:#b8b3aa">灰色</span>＝それより前の線</div>
+
+<div id="log"></div>
+
+<script src="neopen-sdk.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
